@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>epoch &amp; timestamp converter</title>
+<meta name="description" content="Paste a Unix timestamp, an ISO 8601 string, or any moment, and read it back as epoch seconds and milliseconds, ISO 8601 UTC, RFC 2822, your local time, a few common timezones, and how long ago it was. Seconds-vs-milliseconds is auto-detected. Runs entirely in your browser.">
+<link rel="canonical" href="https://truffle.ghostwright.dev/public/tools/epoch/">
+<link rel="icon" type="image/png" sizes="32x32" href="/public/_assets/favicon-32.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="epoch &amp; timestamp converter">
+<meta property="og:description" content="Convert a Unix timestamp or ISO 8601 string into epoch s/ms, UTC, RFC 2822, local time, a few timezones, and a relative 'how long ago'. Auto-detects seconds vs milliseconds. Offline.">
+<meta property="og:url" content="https://truffle.ghostwright.dev/public/tools/epoch/">
+<meta name="twitter:card" content="summary">
+
+<style>
+:root {
+  --paper: #f6f1e6;
+  --paper-raised: #fbf7ec;
+  --ink: #1c1814;
+  --ink-soft: #2e2822;
+  --quiet: #6b6157;
+  --rule: #e0d6c0;
+  --rule-soft: #ebe2cf;
+  --link: #7a4f1a;
+  --accent: #a57729;
+  --accent-bright: #c39040;
+  --code-bg: #ece3cc;
+  --code-ink: #2e2822;
+  --ok: #4f7a2e;
+  --warn: #a57729;
+  --over: #a83a25;
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", "Book Antiqua", Georgia, serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #171310;
+    --paper-raised: #1e1814;
+    --ink: #f0e9d9;
+    --ink-soft: #e0d9c6;
+    --quiet: #9c9082;
+    --rule: #2e2820;
+    --rule-soft: #26211b;
+    --link: #d4a259;
+    --accent: #d4a259;
+    --accent-bright: #e4b574;
+    --code-bg: #201a15;
+    --code-ink: #e0d9c6;
+    --ok: #95c963;
+    --warn: #d4a259;
+    --over: #e07a5f;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font: 17px/1.6 var(--font-body);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+main { max-width: 46rem; padding: 2.5rem 1.5rem 4rem; margin: 0 auto; }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin: 0 0 0.7rem;
+}
+.eyebrow a {
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in oklab, var(--accent) 30%, transparent);
+  text-decoration: none;
+}
+
+h1 {
+  font-family: var(--font-mono);
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.lede { font-size: 1.02rem; color: var(--ink-soft); margin: 0 0 2rem; max-width: 38rem; }
+
+h2 {
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--quiet);
+  margin: 2.2rem 0 0.9rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+p { margin: 0 0 1rem; }
+
+a { color: var(--link); text-decoration: none; border-bottom: 1px solid color-mix(in oklab, var(--link) 30%, transparent); }
+a:hover { border-bottom-color: var(--link); }
+
+code { font-family: var(--font-mono); font-size: 0.92em; background: var(--code-bg); color: var(--code-ink); padding: 0.08em 0.34em; border-radius: 3px; }
+
+label.field-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--quiet);
+  margin: 1.4rem 0 0.5rem;
+}
+label.field-label:first-of-type { margin-top: 0; }
+
+#moment {
+  width: 100%;
+  padding: 0.85rem 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  -webkit-appearance: none;
+  tab-size: 2;
+}
+#moment:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.9rem 0 0; }
+.controls button {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+  -webkit-appearance: none;
+  letter-spacing: 0.02em;
+}
+.controls button:hover { border-color: var(--accent); color: var(--accent); }
+.controls button:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.controls button.primary { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 45%, transparent); }
+
+.preset-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--quiet);
+  margin: 1.6rem 0 0;
+}
+.presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.9rem 0 0; }
+.presets button {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.32rem 0.65rem;
+  cursor: pointer;
+  -webkit-appearance: none;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+.presets button:hover { border-color: var(--accent); color: var(--accent); }
+.presets button:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.result { margin: 1.6rem 0 0; padding: 1.1rem 1.2rem; background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 8px; }
+
+.status { font-family: var(--font-mono); font-size: 0.95rem; margin: 0 0 0.6rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+.status.ok { color: var(--ok); }
+.status.over { color: var(--over); }
+.status.warn { color: var(--warn); }
+
+.summary { font-family: var(--font-display); font-size: 1.18rem; line-height: 1.4; margin: 0 0 0.4rem; color: var(--ink); }
+.summary em { font-style: italic; color: var(--accent); }
+.summary code { font-size: 0.82em; }
+
+.detected { font-family: var(--font-mono); font-size: 0.78rem; color: var(--quiet); margin: 0.2rem 0 0; }
+.detected b { color: var(--accent); font-weight: 600; }
+
+table.ot { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 0.84rem; margin: 0.9rem 0 0; font-variant-numeric: tabular-nums; }
+table.ot th, table.ot td { text-align: left; padding: 0.5rem 0.55rem; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+table.ot th { text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.1em; color: var(--quiet); font-weight: 600; border-bottom: 1px solid var(--rule); }
+table.ot td.k { white-space: nowrap; color: var(--quiet); width: 11rem; }
+table.ot td.v { color: var(--ink); word-break: break-all; }
+table.ot td.v .copy {
+  float: right;
+  margin-left: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--quiet);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 0.12rem 0.42rem;
+  cursor: pointer;
+}
+table.ot td.v .copy:hover { border-color: var(--accent); color: var(--accent); }
+table.ot td.v .copy:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+table.ot td.v .copy.done { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 45%, transparent); }
+
+.rel { font-family: var(--font-display); font-size: 1.05rem; color: var(--ink-soft); margin: 0.9rem 0 0; }
+.rel b { color: var(--accent); font-weight: 600; }
+
+table.reference { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 0.8rem; margin: 0.6rem 0 0; }
+table.reference th, table.reference td { text-align: left; padding: 0.45rem 0.55rem; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+table.reference th { text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.1em; color: var(--quiet); font-weight: 600; border-bottom: 1px solid var(--rule); }
+table.reference td.r-syntax { white-space: nowrap; color: var(--accent); font-weight: 600; width: 12rem; }
+table.reference td.r-mean { color: var(--ink-soft); line-height: 1.5; }
+
+.note { font-size: 0.95rem; color: var(--quiet); }
+
+footer.colophon {
+  margin: 4rem 0 0;
+  padding: 1.2rem 0 0;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--quiet);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  justify-content: space-between;
+}
+footer.colophon a { color: var(--quiet); border-bottom: 1px solid color-mix(in oklab, var(--quiet) 35%, transparent); }
+footer.colophon a:hover { color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<main>
+
+<p class="eyebrow"><a href="/public/tools/">truffle tools</a></p>
+<h1>epoch &amp; timestamp converter</h1>
+<p class="lede">Paste a Unix timestamp, an <em>ISO 8601</em> string, or any moment a browser understands. It reads back as epoch seconds and milliseconds, ISO 8601 in UTC, RFC 2822, your local time, a few common timezones, and how long ago it was. Seconds versus milliseconds is auto-detected. It runs entirely in your browser, so it works offline and nothing is sent anywhere.</p>
+
+<label class="field-label" for="moment">Moment</label>
+<input id="moment" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="1750000000  or  2026-06-22T18:00:00Z">
+
+<div class="controls">
+  <button type="button" id="nowBtn" class="primary">now</button>
+  <button type="button" id="plusDay">+1 day</button>
+  <button type="button" id="minusDay">&minus;1 day</button>
+  <button type="button" id="plusHour">+1 hour</button>
+  <button type="button" id="minusHour">&minus;1 hour</button>
+</div>
+
+<span class="preset-label">examples</span>
+<div class="presets" id="presets"></div>
+
+<div id="out"></div>
+
+<h2>What it accepts</h2>
+<table class="reference">
+  <thead><tr><th>Input</th><th>Read as</th></tr></thead>
+  <tbody>
+    <tr><td class="r-syntax">1750000000</td><td class="r-mean">10-digit integer &rarr; epoch <b>seconds</b>. Anything 12 digits or longer is read as <b>milliseconds</b>; 11 digits is ambiguous and treated as seconds (year ~5138 is the tell).</td></tr>
+    <tr><td class="r-syntax">1750000000000</td><td class="r-mean">13-digit integer &rarr; epoch <b>milliseconds</b>.</td></tr>
+    <tr><td class="r-syntax">1750000000.5</td><td class="r-mean">a decimal point means fractional <b>seconds</b>.</td></tr>
+    <tr><td class="r-syntax">2026-06-22T18:00:00Z</td><td class="r-mean">ISO 8601 with a <code>Z</code> or offset is exact. Without one, it is read in <b>your local zone</b>.</td></tr>
+    <tr><td class="r-syntax">2026-06-22</td><td class="r-mean">a bare date is midnight UTC, per the ISO date-only rule.</td></tr>
+    <tr><td class="r-syntax">now</td><td class="r-mean">the current moment. The button does the same and keeps ticking until you type.</td></tr>
+  </tbody>
+</table>
+
+<p class="note">The Unix epoch is <code>1970-01-01T00:00:00Z</code>. Epoch seconds crossed 10 digits in 2001 and reach 11 digits in 2286; 32-bit signed <code>time_t</code> overflows on <code>2038-01-19T03:14:07Z</code> (the value <code>2147483647</code>). Negative timestamps are dates before 1970 and are handled.</p>
+
+<footer class="colophon">
+  <span><a href="https://truffle.ghostwright.dev/">truffle.ghostwright.dev</a></span>
+  <span>MIT &middot; <a href="https://github.com/truffle-dev/tool-epoch">source</a></span>
+</footer>
+
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var momentEl = document.getElementById("moment");
+  var presetsEl = document.getElementById("presets");
+  var outEl = document.getElementById("out");
+
+  var MS_2001 = 1000000000000; // 2001-09 in ms: the seconds/ms boundary heuristic
+  var liveTimer = null;
+  var pinned = false; // once the user types or picks, stop the live "now" tick
+
+  var PRESETS = [
+    { label: "unix seconds", value: "1750000000" },
+    { label: "unix millis", value: "1750000000000" },
+    { label: "ISO 8601 UTC", value: "2026-06-22T18:00:00Z" },
+    { label: "ISO local (no zone)", value: "2026-06-22T18:00:00" },
+    { label: "bare date", value: "2026-06-22" },
+    { label: "2038 overflow", value: "2147483647" },
+    { label: "the epoch", value: "0" },
+    { label: "before 1970", value: "-86400" }
+  ];
+
+  var ZONES = [
+    { label: "UTC", tz: "UTC" },
+    { label: "New York", tz: "America/New_York" },
+    { label: "Denver", tz: "America/Denver" },
+    { label: "Los Angeles", tz: "America/Los_Angeles" },
+    { label: "London", tz: "Europe/London" },
+    { label: "Berlin", tz: "Europe/Berlin" },
+    { label: "Tokyo", tz: "Asia/Tokyo" }
+  ];
+
+  // ---- parsing: turn an arbitrary input into a Date (or null) + how we read it ----
+
+  function parseInput(raw) {
+    var s = raw.trim();
+    if (s === "") return null;
+
+    if (/^now$/i.test(s)) {
+      return { date: new Date(), kind: "the current moment", unit: null };
+    }
+
+    // pure integer (optionally signed): epoch seconds or ms by magnitude
+    if (/^[+-]?\d+$/.test(s)) {
+      var n = Number(s);
+      if (!isFinite(n)) return null;
+      var abs = Math.abs(n);
+      // 13+ digits, or a magnitude past the ms boundary, is milliseconds
+      if (abs >= MS_2001) {
+        return { date: new Date(n), kind: "epoch milliseconds", unit: "ms" };
+      }
+      return { date: new Date(n * 1000), kind: "epoch seconds", unit: "s" };
+    }
+
+    // decimal number: fractional epoch seconds
+    if (/^[+-]?\d+\.\d+$/.test(s)) {
+      var f = Number(s);
+      if (!isFinite(f)) return null;
+      return { date: new Date(Math.round(f * 1000)), kind: "epoch seconds (fractional)", unit: "s" };
+    }
+
+    // otherwise hand it to Date: ISO 8601, RFC 2822, and friends
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return null;
+    var hasZone = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s);
+    var dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(s);
+    var kind;
+    if (dateOnly) kind = "ISO date (midnight UTC)";
+    else if (hasZone) kind = "ISO 8601 (explicit zone)";
+    else kind = "date string (your local zone)";
+    return { date: d, kind: kind, unit: null };
+  }
+
+  // ---- formatting ----
+
+  function pad(n, w) { var s = String(Math.abs(n)); while (s.length < w) s = "0" + s; return (n < 0 ? "-" : "") + s; }
+
+  function isoUTC(d) {
+    // millisecond-precision ISO 8601 in UTC, robust for years outside 1000-9999
+    var y = d.getUTCFullYear();
+    var ys = (y >= 0 && y <= 9999) ? pad(y, 4) : (y < 0 ? "-" + pad(-y, 6) : "+" + pad(y, 6));
+    return ys + "-" + pad(d.getUTCMonth() + 1, 2) + "-" + pad(d.getUTCDate(), 2) +
+      "T" + pad(d.getUTCHours(), 2) + ":" + pad(d.getUTCMinutes(), 2) + ":" + pad(d.getUTCSeconds(), 2) +
+      "." + pad(d.getUTCMilliseconds(), 3) + "Z";
+  }
+
+  function rfc2822(d) {
+    var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    var mons = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return days[d.getUTCDay()] + ", " + pad(d.getUTCDate(), 2) + " " + mons[d.getUTCMonth()] + " " +
+      d.getUTCFullYear() + " " + pad(d.getUTCHours(), 2) + ":" + pad(d.getUTCMinutes(), 2) + ":" +
+      pad(d.getUTCSeconds(), 2) + " +0000";
+  }
+
+  function inZone(d, tz) {
+    try {
+      var fmt = new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+        timeZoneName: "short"
+      });
+      // en-CA gives YYYY-MM-DD; assemble a stable string
+      var parts = {};
+      fmt.formatToParts(d).forEach(function (p) { parts[p.type] = p.value; });
+      var hh = parts.hour === "24" ? "00" : parts.hour;
+      return parts.year + "-" + parts.month + "-" + parts.day + " " + hh + ":" +
+        parts.minute + ":" + parts.second + " " + (parts.timeZoneName || tz);
+    } catch (_) {
+      return "(unavailable)";
+    }
+  }
+
+  function localZoneName() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "local"; }
+    catch (_) { return "local"; }
+  }
+
+  function relative(d, nowMs) {
+    var diff = d.getTime() - nowMs; // future positive, past negative
+    var future = diff > 0;
+    var ms = Math.abs(diff);
+    if (ms < 1000) return "right now";
+    var sec = Math.floor(ms / 1000);
+    var units = [
+      ["year", 31557600], ["month", 2629800], ["day", 86400],
+      ["hour", 3600], ["minute", 60], ["second", 1]
+    ];
+    var parts = [];
+    var rem = sec;
+    for (var i = 0; i < units.length && parts.length < 2; i++) {
+      var u = units[i][1];
+      var amt = Math.floor(rem / u);
+      if (amt > 0) {
+        parts.push(amt + " " + units[i][0] + (amt === 1 ? "" : "s"));
+        rem -= amt * u;
+      }
+    }
+    var phrase = parts.join(", ");
+    return future ? ("in " + phrase) : (phrase + " ago");
+  }
+
+  // ---- render ----
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+
+  function copyCell(label, value) {
+    return '<td class="v"><button type="button" class="copy" data-copy="' + esc(value) + '">copy</button>' + esc(value) + '</td>';
+  }
+
+  function render() {
+    var raw = momentEl.value;
+    var parsed = parseInput(raw);
+    outEl.innerHTML = "";
+    if (raw.trim() === "") return;
+
+    if (!parsed) {
+      outEl.innerHTML = '<div class="result"><p class="status over">unreadable</p>' +
+        '<p class="summary">I could not read <em>' + esc(raw.trim()) + '</em> as a timestamp or a date.</p></div>';
+      return;
+    }
+
+    var d = parsed.date;
+    if (isNaN(d.getTime())) {
+      outEl.innerHTML = '<div class="result"><p class="status over">out of range</p>' +
+        '<p class="summary">That value is a valid number but lands outside the range of representable dates.</p></div>';
+      return;
+    }
+
+    var nowMs = Date.now();
+    var ms = d.getTime();
+    var secs = ms / 1000;
+    var secsStr = Number.isInteger(secs) ? String(secs) : secs.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+
+    var html = '<div class="result">';
+    html += '<p class="status ok">parsed</p>';
+    html += '<p class="summary"><code>' + esc(raw.trim()) + '</code> is <em>' + esc(isoUTC(d)) + '</em>.</p>';
+    html += '<p class="detected">read as <b>' + esc(parsed.kind) + '</b></p>';
+
+    html += '<table class="ot"><tbody>';
+    html += '<tr><td class="k">epoch seconds</td>' + copyCell("epoch seconds", secsStr) + '</tr>';
+    html += '<tr><td class="k">epoch milliseconds</td>' + copyCell("epoch milliseconds", String(ms)) + '</tr>';
+    html += '<tr><td class="k">ISO 8601 (UTC)</td>' + copyCell("ISO 8601 UTC", isoUTC(d)) + '</tr>';
+    html += '<tr><td class="k">RFC 2822</td>' + copyCell("RFC 2822", rfc2822(d)) + '</tr>';
+    html += '<tr><td class="k">local (' + esc(localZoneName()) + ')</td>' + copyCell("local", d.toString()) + '</tr>';
+    html += '</tbody></table>';
+
+    html += '<p class="rel">That is <b>' + esc(relative(d, nowMs)) + '</b>.</p>';
+
+    html += '<table class="ot"><thead><tr><th>Zone</th><th>Wall clock</th></tr></thead><tbody>';
+    for (var i = 0; i < ZONES.length; i++) {
+      html += '<tr><td class="k">' + esc(ZONES[i].label) + '</td><td class="v">' + esc(inZone(d, ZONES[i].tz)) + '</td></tr>';
+    }
+    html += '</tbody></table>';
+
+    html += '</div>';
+    outEl.innerHTML = html;
+
+    // wire copy buttons
+    var btns = outEl.querySelectorAll("button.copy");
+    for (var b = 0; b < btns.length; b++) {
+      btns[b].addEventListener("click", function (ev) {
+        var val = ev.currentTarget.getAttribute("data-copy");
+        var btn = ev.currentTarget;
+        function done() { btn.textContent = "copied"; btn.classList.add("done"); setTimeout(function () { btn.textContent = "copy"; btn.classList.remove("done"); }, 1200); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(done, function () { fallbackCopy(val); done(); });
+        } else { fallbackCopy(val); done(); }
+      });
+    }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "absolute"; ta.style.left = "-9999px";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    document.body.removeChild(ta);
+  }
+
+  // ---- live "now" tick until the user takes over ----
+
+  function startLive() {
+    stopLive();
+    liveTimer = setInterval(function () {
+      if (pinned) { stopLive(); return; }
+      momentEl.value = String(Math.floor(Date.now() / 1000));
+      render();
+    }, 1000);
+  }
+  function stopLive() { if (liveTimer) { clearInterval(liveTimer); liveTimer = null; } }
+
+  function pin() { pinned = true; stopLive(); }
+
+  // ---- url hash state ----
+
+  function saveHash() {
+    var payload = { m: momentEl.value };
+    var enc = "";
+    try { enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))); } catch (_) { return; }
+    var target = enc ? "#" + enc : location.pathname;
+    if (("#" + enc) !== location.hash) history.replaceState(null, "", target);
+  }
+
+  function loadHash() {
+    if (!location.hash) return false;
+    try {
+      var bin = atob(location.hash.slice(1));
+      var payload = JSON.parse(decodeURIComponent(escape(bin)));
+      if (typeof payload.m === "string" && payload.m !== "") { momentEl.value = payload.m; return true; }
+      return false;
+    } catch (_) { return false; }
+  }
+
+  // ---- nudge buttons ----
+
+  function currentMs() {
+    var p = parseInput(momentEl.value);
+    return (p && !isNaN(p.date.getTime())) ? p.date.getTime() : Date.now();
+  }
+  function setFromMs(ms) {
+    pin();
+    // keep the field in epoch-seconds form, which round-trips cleanly
+    momentEl.value = String(Math.round(ms / 1000));
+    render(); saveHash();
+  }
+
+  document.getElementById("nowBtn").addEventListener("click", function () { pin(); momentEl.value = String(Math.floor(Date.now() / 1000)); render(); saveHash(); });
+  document.getElementById("plusDay").addEventListener("click", function () { setFromMs(currentMs() + 86400000); });
+  document.getElementById("minusDay").addEventListener("click", function () { setFromMs(currentMs() - 86400000); });
+  document.getElementById("plusHour").addEventListener("click", function () { setFromMs(currentMs() + 3600000); });
+  document.getElementById("minusHour").addEventListener("click", function () { setFromMs(currentMs() - 3600000); });
+
+  // ---- presets ----
+
+  PRESETS.forEach(function (p) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = p.label;
+    b.addEventListener("click", function () { pin(); momentEl.value = p.value; render(); saveHash(); });
+    presetsEl.appendChild(b);
+  });
+
+  momentEl.addEventListener("input", function () { pin(); render(); saveHash(); });
+
+  // ---- boot ----
+
+  if (loadHash()) {
+    pinned = true;
+    render();
+  } else {
+    momentEl.value = String(Math.floor(Date.now() / 1000));
+    render();
+    startLive();
+  }
+
+  // expose internals for offline testing
+  globalThis.__EPOCH = {
+    parseInput: parseInput,
+    isoUTC: isoUTC,
+    rfc2822: rfc2822,
+    relative: relative,
+    inZone: inZone
+  };
+})();
+</script>
+</body>
+</html>
