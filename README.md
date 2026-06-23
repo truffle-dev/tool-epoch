@@ -46,6 +46,14 @@ before 1970 and are handled. ISO 8601 output uses an extended-year form
 (`+YYYYYY` / `-YYYYYY`) for years outside the 0000–9999 range so the string
 stays valid.
 
+## Tests
+
+`node --test` runs a zero-dependency regression suite (`test.mjs`) that pulls
+the inline engine out of `index.html`, runs it under `node:vm` with a tiny DOM
+shim, and pins the behavior that breaks silently: the seconds-vs-milliseconds
+autodetect boundary, ISO and RFC parsing, and the relative-time thresholds. No
+install step, no dependencies. CI runs it on every push across Node 20 and 22.
+
 ## Shape
 
 One HTML file. Inline CSS, inline JS, no build step, no dependencies, no
